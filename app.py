@@ -3,6 +3,7 @@ import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from flask import Flask, render_template, jsonify, request
+from werkzeug.security import generate_password_hash, check_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TEMPLATES_DIR = os.path.join(BASE_DIR, 'templates')
@@ -121,6 +122,114 @@ def enviar_comprobante_email(destinatario, nombre_completo, id_venta, nro_seguim
 @app.route('/')
 def index():
     return render_template('index.html')
+
+@app.route('/login')
+def vista_login():
+    return render_template('login.html')
+
+@app.route('/api/registro', methods=['POST'])
+def registrar_cliente():
+    data = request.get_json() or {}
+    nombre = (data.get('nombre') or '').strip()
+    apellido = (data.get('apellido') or '').strip()
+    email = (data.get('email') or '').strip().lower()
+    direccion = (data.get('direccion') or '').strip()
+    password = data.get('password') or ''
+
+    if not nombre or not apellido or not email or not password:
+        return jsonify({'success': False, 'error': 'Completá nombre, apellido, email y contraseña.'}), 400
+
+    conn = get_db_connection()
+    if not conn:
+        return jsonify({'success': False, 'error': 'No se pudo conectar a la base de datos.'}), 503
+
+    cursor = None
+    try:
+        conn.start_transaction()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("SELECT id_cliente, password_hash FROM clientes WHERE email = %s", (email,))
+        existente = cursor.fetchone()
+        pwd_hash = generate_password_hash(password)
+
+        if existente:
+            if existente['password_hash']:
+                conn.rollback()
+                safe_close(conn, cursor)
+                return jsonify({'success': False, 'error': 'Ese correo ya está registrado. Iniciá sesión.'}), 400
+            cursor.execute(
+                """
+                UPDATE clientes
+                SET nombre = %s, apellido = %s, direccion = %s, password_hash = %s
+                WHERE id_cliente = %s
+                """,
+                (nombre, apellido, direccion, pwd_hash, existente['id_cliente'])
+            )
+            cliente_id = existente['id_cliente']
+        else:
+            cursor.execute(
+                """
+                INSERT INTO clientes (nombre, apellido, email, tipo_cliente, direccion, password_hash)
+                VALUES (%s, %s, %s, 'Usuario Final', %s, %s)
+                """,
+                (nombre, apellido, email, direccion, pwd_hash)
+            )
+            cliente_id = cursor.lastrowid
+
+        conn.commit()
+        safe_close(conn, cursor)
+        return jsonify({
+            'success': True,
+            'usuario': {
+                'id': cliente_id,
+                'nombre': nombre,
+                'apellido': apellido,
+                'email': email,
+                'direccion': direccion
+            }
+        }), 201
+    except Exception as e:
+        if conn:
+            try: conn.rollback()
+            except Exception: pass
+        safe_close(conn, cursor)
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/login', methods=['POST'])
+def login_cliente():
+    data = request.get_json() or {}
+    email = (data.get('email') or '').strip().lower()
+    password = data.get('password') or ''
+
+    conn = get_db_connection()
+    if not conn:
+        return jsonify({'success': False, 'error': 'No se pudo conectar a la base de datos.'}), 503
+
+    cursor = None
+    try:
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute(
+            "SELECT id_cliente, nombre, apellido, email, direccion, password_hash FROM clientes WHERE email = %s",
+            (email,)
+        )
+        cliente = cursor.fetchone()
+        safe_close(conn, cursor)
+
+        if not cliente or not cliente['password_hash'] or not check_password_hash(cliente['password_hash'], password):
+            return jsonify({'success': False, 'error': 'Correo o contraseña incorrectos.'}), 401
+
+        return jsonify({
+            'success': True,
+            'usuario': {
+                'id': cliente['id_cliente'],
+                'nombre': cliente['nombre'],
+                'apellido': cliente['apellido'],
+                'email': cliente['email'],
+                'direccion': cliente['direccion'] or ''
+            }
+        }), 200
+    except Exception as e:
+        safe_close(conn, cursor)
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/categorias', methods=['GET'])
 def get_categorias():

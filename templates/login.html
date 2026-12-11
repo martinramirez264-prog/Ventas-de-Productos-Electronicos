@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Acceso Clientes | ElectroTech</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root {
+  --ink: #10222f;
+  --paper: #eef2f4;
+  --volt: #1c6dd0;
+  --volt-dark: #154f98;
+  --signal: #e0a100;
+}
+body {
+  font-family: 'Manrope', system-ui, sans-serif;
+  background-color: var(--paper);
+  color: var(--ink);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.topbar { background: var(--ink); }
+.brand { font-weight: 800; font-size: 1.3rem; color: #fff; text-decoration: none; }
+.brand i { color: var(--signal); }
+.btn-volt {
+  background: var(--volt);
+  color: #fff;
+  font-weight: 700;
+  border: 0;
+}
+.btn-volt:hover { background: var(--volt-dark); color: #fff; }
+</style>
+</head>
+<body>
+
+<nav class="topbar py-2">
+  <div class="container d-flex align-items-center justify-content-between">
+    <a class="brand" href="/"><i class="fa-solid fa-bolt"></i> ElectroTech</a>
+    <a href="/" class="btn btn-outline-light btn-sm fw-semibold">
+      <i class="fa-solid fa-arrow-left me-1"></i> Ir a la tienda (index.html)
+    </a>
+  </div>
+</nav>
+
+<main class="container d-flex align-items-center justify-content-center flex-grow-1 py-4">
+  <div class="card border-0 shadow-sm rounded-4 w-100" style="max-width: 440px;">
+    <div class="card-body p-4">
+      <div class="text-center mb-4">
+        <h1 class="h3 fw-bold mb-1">Bienvenido a ElectroTech</h1>
+        <p class="text-secondary small mb-0">Iniciá sesión o creá tu cuenta para ingresar a la tienda</p>
+      </div>
+
+      <ul class="nav nav-pills nav-fill mb-3" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active fw-bold" data-bs-toggle="pill" data-bs-target="#tab-login" type="button">Iniciar sesión</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link fw-bold" data-bs-toggle="pill" data-bs-target="#tab-registro" type="button">Crear cuenta</button>
+        </li>
+      </ul>
+
+      <div id="alerta-auth" class="alert alert-danger d-none py-2 small"></div>
+
+      <div class="tab-content">
+        <div class="tab-pane fade show active" id="tab-login">
+          <form id="form-login">
+            <div class="mb-3">
+              <label class="form-label fw-semibold" for="login-email">Email</label>
+              <input type="email" id="login-email" class="form-control" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold" for="login-password">Contraseña</label>
+              <input type="password" id="login-password" class="form-control" required>
+            </div>
+            <button type="submit" class="btn btn-volt w-100 py-2">Entrar a la tienda</button>
+          </form>
+        </div>
+
+        <div class="tab-pane fade" id="tab-registro">
+          <form id="form-registro">
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label fw-semibold" for="reg-nombre">Nombre</label>
+                <input type="text" id="reg-nombre" class="form-control" required>
+              </div>
+              <div class="col-6">
+                <label class="form-label fw-semibold" for="reg-apellido">Apellido</label>
+                <input type="text" id="reg-apellido" class="form-control" required>
+              </div>
+            </div>
+            <div class="mb-2">
+              <label class="form-label fw-semibold" for="reg-email">Email</label>
+              <input type="email" id="reg-email" class="form-control" required>
+            </div>
+            <div class="mb-2">
+              <label class="form-label fw-semibold" for="reg-direccion">Dirección de envío</label>
+              <input type="text" id="reg-direccion" class="form-control" placeholder="Opcional">
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold" for="reg-password">Contraseña</label>
+              <input type="password" id="reg-password" class="form-control" minlength="6" required>
+            </div>
+            <button type="submit" class="btn btn-success w-100 py-2 fw-bold">Registrarme y entrar</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const alerta = document.getElementById('alerta-auth');
+
+function mostrarError(msg) {
+  alerta.textContent = msg;
+  alerta.classList.remove('d-none');
+}
+
+document.getElementById('form-login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  alerta.classList.add('d-none');
+  const res = await fetch('/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: document.getElementById('login-email').value.trim(),
+      password: document.getElementById('login-password').value
+    })
+  });
+  const data = await res.json();
+  if (res.ok && data.success) {
+    localStorage.setItem('electrotech_usuario', JSON.stringify(data.usuario));
+    window.location.href = '/';
+  } else {
+    mostrarError(data.error || 'No se pudo iniciar sesión.');
+  }
+});
+
+document.getElementById('form-registro').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  alerta.classList.add('d-none');
+  const res = await fetch('/api/registro', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      nombre: document.getElementById('reg-nombre').value.trim(),
+      apellido: document.getElementById('reg-apellido').value.trim(),
+      email: document.getElementById('reg-email').value.trim(),
+      direccion: document.getElementById('reg-direccion').value.trim(),
+      password: document.getElementById('reg-password').value
+    })
+  });
+  const data = await res.json();
+  if (res.ok && data.success) {
+    localStorage.setItem('electrotech_usuario', JSON.stringify(data.usuario));
+    window.location.href = '/';
+  } else {
+    mostrarError(data.error || 'No se pudo registrar la cuenta.');
+  }
+});
+</script>
+</body>
+</html>

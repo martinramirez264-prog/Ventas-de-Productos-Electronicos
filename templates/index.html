@@ -175,6 +175,11 @@ footer { background: var(--ink); color: #b8c7d1; margin-top: auto; }
     <div class="d-flex align-items-center gap-3">
       <a class="text-white text-decoration-none d-none d-sm-inline fw-semibold" href="#productos">Productos</a>
       <a class="text-white text-decoration-none d-none d-sm-inline fw-semibold" href="#combos">Combos</a>
+      <div id="sesion-nav" class="d-flex align-items-center gap-2">
+        <a href="/login" class="btn btn-outline-light btn-sm fw-semibold">
+          <i class="fa-solid fa-user me-1"></i> Iniciar sesión
+        </a>
+      </div>
       <button class="btn btn-cart position-relative" data-bs-toggle="offcanvas" data-bs-target="#carritoOffcanvas" aria-label="Abrir carrito">
         <i class="fa-solid fa-cart-shopping me-1"></i> Carrito
         <span id="contador-carrito" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">0</span>
@@ -243,6 +248,7 @@ footer { background: var(--ink); color: #b8c7d1; margin-top: auto; }
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
       <div class="modal-body" id="checkout-cuerpo">
+        <div id="aviso-sesion-checkout" class="alert alert-info py-2 small d-none mb-3"></div>
         <div class="row g-3">
           <div class="col-6"><label class="form-label fw-semibold" for="f-nombre">Nombre</label><input id="f-nombre" class="form-control" required></div>
           <div class="col-6"><label class="form-label fw-semibold" for="f-apellido">Apellido</label><input id="f-apellido" class="form-control" required></div>
@@ -358,6 +364,14 @@ let filtro = { cat: 0, texto: '', orden: '' };
 
 try { carrito = JSON.parse(localStorage.getItem('carrito') || '[]'); } catch(e) { carrito = []; }
 const guardar = () => { try { localStorage.setItem('carrito', JSON.stringify(carrito)); } catch(e) {} };
+
+function obtenerUsuarioActivo() {
+  try {
+    return JSON.parse(localStorage.getItem('electrotech_usuario') || 'null');
+  } catch (e) {
+    return null;
+  }
+}
 
 function toast(msg) {
   $('toast-msg').textContent = msg;
@@ -566,6 +580,26 @@ $('buscador').addEventListener('input', e => { filtro.texto = e.target.value.tri
 $('orden').addEventListener('change', e => { filtro.orden = e.target.value; renderProductos(); });
 $('btn-vaciar').addEventListener('click', () => { carrito = []; renderCarrito(); });
 
+function autocompletarCheckoutDesdeSesion() {
+  const u = obtenerUsuarioActivo();
+  if (!u || !u.email) return;
+
+  if ($('f-nombre') && !$('f-nombre').value) $('f-nombre').value = u.nombre || '';
+  if ($('f-apellido') && !$('f-apellido').value) $('f-apellido').value = u.apellido || '';
+  if ($('f-email')) {
+    $('f-email').value = u.email;
+    $('f-email').readOnly = true;
+    $('f-email').classList.add('bg-light');
+  }
+  if ($('f-direccion') && !$('f-direccion').value && u.direccion) {
+    $('f-direccion').value = u.direccion;
+  }
+  if ($('aviso-sesion-checkout')) {
+    $('aviso-sesion-checkout').innerHTML = `<i class="fa-solid fa-user-check me-1"></i> Comprando como <strong>${u.nombre} ${u.apellido || ''}</strong> (${u.email})`;
+    $('aviso-sesion-checkout').classList.remove('d-none');
+  }
+}
+
 $('btn-pagar').addEventListener('click', () => {
   if (!$('checkout-total')) {
     $('checkout-cuerpo').innerHTML = checkoutCuerpoInicial;
@@ -573,7 +607,12 @@ $('btn-pagar').addEventListener('click', () => {
     $('form-checkout').classList.remove('was-validated');
     renderCarrito();
   }
+  autocompletarCheckoutDesdeSesion();
 });
+
+if ($('checkoutModal')) {
+  $('checkoutModal').addEventListener('show.bs.modal', autocompletarCheckoutDesdeSesion);
+}
 
 $('form-checkout').addEventListener('submit', async e => {
   e.preventDefault();
@@ -588,12 +627,16 @@ $('form-checkout').addEventListener('submit', async e => {
 
   const total = carrito.reduce((t, l) => t + l.precio * l.cantidad, 0);
   const emailCliente = $('f-email').value.trim();
+  const nombreCliente = $('f-nombre').value.trim();
+  const apellidoCliente = $('f-apellido').value.trim();
+  const direccionCliente = $('f-direccion').value.trim();
+
   const ventaPayload = {
-    cliente: { nombre: $('f-nombre').value.trim(), apellido: $('f-apellido').value.trim(), email: emailCliente },
+    cliente: { nombre: nombreCliente, apellido: apellidoCliente, email: emailCliente },
     total: total,
     detalle: carrito.map(l => ({ tipo: l.tipo, id: l.id, nombre: l.nombre, cantidad: l.cantidad, precio_unitario: l.precio })),
     pago: { metodo: $('f-metodo').value },
-    envio: { direccion_envio: $('f-direccion').value.trim() }
+    envio: { direccion_envio: direccionCliente }
   };
 
   try {
@@ -605,6 +648,15 @@ $('form-checkout').addEventListener('submit', async e => {
     const resultado = await res.json();
     
     if (res.ok && resultado.success) {
+      const u = obtenerUsuarioActivo();
+      if (u && u.email === emailCliente.toLowerCase()) {
+        u.nombre = nombreCliente;
+        u.apellido = apellidoCliente;
+        if (direccionCliente) u.direccion = direccionCliente;
+        try { localStorage.setItem('electrotech_usuario', JSON.stringify(u)); } catch (err) {}
+        aplicarSesionUsuario();
+      }
+
       const listaConfirmada = (resultado.detalle || []).map(d =>
         `<li class="d-flex justify-content-between py-1 border-bottom">
           <span>${d.cantidad}× ${d.nombre}</span>
@@ -644,6 +696,35 @@ $('form-checkout').addEventListener('submit', async e => {
   }
 });
 
+function aplicarSesionUsuario() {
+  const u = obtenerUsuarioActivo();
+  const navBox = $('sesion-nav');
+  if (!navBox) return;
+
+  if (u && u.email) {
+    navBox.innerHTML = `
+      <span class="text-white small d-none d-md-inline"><i class="fa-solid fa-circle-user text-warning me-1"></i>Hola, <strong>${u.nombre}</strong></span>
+      <button type="button" id="btn-cerrar-sesion" class="btn btn-outline-warning btn-sm fw-semibold">Salir</button>
+    `;
+    autocompletarCheckoutDesdeSesion();
+
+    const btnSalir = $('btn-cerrar-sesion');
+    if (btnSalir) {
+      btnSalir.addEventListener('click', () => {
+        localStorage.removeItem('electrotech_usuario');
+        window.location.href = '/login';
+      });
+    }
+  } else {
+    navBox.innerHTML = `
+      <a href="/login" class="btn btn-outline-light btn-sm fw-semibold">
+        <i class="fa-solid fa-user me-1"></i> Iniciar sesión
+      </a>
+    `;
+  }
+}
+
+aplicarSesionUsuario();
 cargarDatosBD();
 </script>
 </body>
