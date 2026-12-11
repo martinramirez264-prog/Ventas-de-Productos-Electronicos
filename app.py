@@ -38,6 +38,30 @@ def safe_close(conn, cursor=None):
                 conn.close()
         except Exception: pass
 
+def registrar_evento_login(conn, id_cliente, email):
+    cur = None
+    try:
+        cur = conn.cursor()
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS historial_logins (
+                id_login INT AUTO_INCREMENT PRIMARY KEY,
+                id_cliente INT NOT NULL,
+                email VARCHAR(150) NOT NULL,
+                fecha_login TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        cur.execute(
+            "INSERT INTO historial_logins (id_cliente, email) VALUES (%s, %s)",
+            (id_cliente, email)
+        )
+        conn.commit()
+    except Exception as e:
+        print(f"[LOGIN LOG WARNING] {e}")
+    finally:
+        if cur:
+            try: cur.close()
+            except Exception: pass
+
 def enviar_comprobante_email(destinatario, nombre_completo, id_venta, nro_seguimiento, total, items_resumen, metodo_pago, direccion_envio):
     remitente = (os.getenv('SMTP_EMAIL') or '').strip()
     password = (os.getenv('SMTP_PASSWORD') or '').replace(' ', '').strip()
@@ -120,7 +144,12 @@ def enviar_comprobante_email(destinatario, nombre_completo, id_venta, nro_seguim
         return False
 
 @app.route('/')
-def index():
+def inicio():
+    return render_template('login.html')
+
+@app.route('/tienda')
+@app.route('/index.html')
+def tienda():
     return render_template('index.html')
 
 @app.route('/login')
@@ -176,7 +205,11 @@ def registrar_cliente():
             cliente_id = cursor.lastrowid
 
         conn.commit()
+        cursor.close()
+        cursor = None
+        registrar_evento_login(conn, cliente_id, email)
         safe_close(conn, cursor)
+
         return jsonify({
             'success': True,
             'usuario': {
@@ -212,10 +245,15 @@ def login_cliente():
             (email,)
         )
         cliente = cursor.fetchone()
-        safe_close(conn, cursor)
+        cursor.close()
+        cursor = None
 
         if not cliente or not cliente['password_hash'] or not check_password_hash(cliente['password_hash'], password):
+            safe_close(conn, cursor)
             return jsonify({'success': False, 'error': 'Correo o contraseña incorrectos.'}), 401
+
+        registrar_evento_login(conn, cliente['id_cliente'], cliente['email'])
+        safe_close(conn, cursor)
 
         return jsonify({
             'success': True,
@@ -314,7 +352,7 @@ def registrar_venta():
     envio = data.get('envio', {})
 
     nombre_cliente = f"{cliente.get('nombre', '')} {cliente.get('apellido', '')}".strip() or "Cliente"
-    email_cliente = (cliente.get('email') or '').strip()
+    email_cliente = (cliente.get('email') or '').strip().lower()
     metodo_pago = pago.get('metodo', 'Mercado Pago')
     direccion_envio = envio.get('direccion_envio', '')
 

@@ -176,7 +176,7 @@ document.getElementById('form-registro').addEventListener('submit', async (e) =>
       localStorage.setItem('electrotech_usuario', JSON.stringify(data.usuario));
       mostrarExito('¡Cuenta creada correctamente! Entrando a la tienda...');
       setTimeout(() => {
-        window.location.href = '/';
+        window.location.href = '/tienda';
       }, 1100);
     } else {
       btnRegistrar.disabled = false;
@@ -203,7 +203,7 @@ document.getElementById('form-login').addEventListener('submit', async (e) => {
   const data = await res.json();
   if (res.ok && data.success) {
     localStorage.setItem('electrotech_usuario', JSON.stringify(data.usuario));
-    window.location.href = '/';
+    window.location.href = '/tienda';
   } else {
     mostrarError(data.error || 'No se pudo iniciar sesión.');
   }
