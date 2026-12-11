@@ -53,36 +53,22 @@ body {
     <div class="card-body p-4">
       <div class="text-center mb-4">
         <h1 class="h3 fw-bold mb-1">Bienvenido a ElectroTech</h1>
-        <p class="text-secondary small mb-0">Iniciá sesión o creá tu cuenta para ingresar a la tienda</p>
+        <p class="text-secondary small mb-0">Creá tu cuenta o iniciá sesión para ingresar a la tienda</p>
       </div>
 
       <ul class="nav nav-pills nav-fill mb-3" role="tablist">
         <li class="nav-item" role="presentation">
-          <button class="nav-link active fw-bold" data-bs-toggle="pill" data-bs-target="#tab-login" type="button">Iniciar sesión</button>
+          <button class="nav-link active fw-bold" data-bs-toggle="pill" data-bs-target="#tab-registro" type="button">Crear cuenta</button>
         </li>
         <li class="nav-item" role="presentation">
-          <button class="nav-link fw-bold" data-bs-toggle="pill" data-bs-target="#tab-registro" type="button">Crear cuenta</button>
+          <button class="nav-link fw-bold" data-bs-toggle="pill" data-bs-target="#tab-login" type="button">Iniciar sesión</button>
         </li>
       </ul>
 
       <div id="alerta-auth" class="alert alert-danger d-none py-2 small"></div>
 
       <div class="tab-content">
-        <div class="tab-pane fade show active" id="tab-login">
-          <form id="form-login">
-            <div class="mb-3">
-              <label class="form-label fw-semibold" for="login-email">Email</label>
-              <input type="email" id="login-email" class="form-control" required>
-            </div>
-            <div class="mb-3">
-              <label class="form-label fw-semibold" for="login-password">Contraseña</label>
-              <input type="password" id="login-password" class="form-control" required>
-            </div>
-            <button type="submit" class="btn btn-volt w-100 py-2">Entrar a la tienda</button>
-          </form>
-        </div>
-
-        <div class="tab-pane fade" id="tab-registro">
+        <div class="tab-pane fade show active" id="tab-registro">
           <form id="form-registro">
             <div class="row g-2 mb-2">
               <div class="col-6">
@@ -99,14 +85,28 @@ body {
               <input type="email" id="reg-email" class="form-control" required>
             </div>
             <div class="mb-2">
-              <label class="form-label fw-semibold" for="reg-direccion">Dirección de envío</label>
-              <input type="text" id="reg-direccion" class="form-control" placeholder="Opcional">
+              <label class="form-label fw-semibold" for="reg-direccion">Dirección de envío (Opcional)</label>
+              <input type="text" id="reg-direccion" class="form-control">
             </div>
             <div class="mb-3">
               <label class="form-label fw-semibold" for="reg-password">Contraseña</label>
               <input type="password" id="reg-password" class="form-control" minlength="6" required>
             </div>
-            <button type="submit" class="btn btn-success w-100 py-2 fw-bold">Registrarme y entrar</button>
+            <button type="submit" class="btn btn-volt w-100 py-2">Registrarme y entrar</button>
+          </form>
+        </div>
+
+        <div class="tab-pane fade" id="tab-login">
+          <form id="form-login">
+            <div class="mb-3">
+              <label class="form-label fw-semibold" for="login-email">Email</label>
+              <input type="email" id="login-email" class="form-control" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold" for="login-password">Contraseña</label>
+              <input type="password" id="login-password" class="form-control" required>
+            </div>
+            <button type="submit" class="btn btn-volt w-100 py-2">Entrar a la tienda</button>
           </form>
         </div>
       </div>
@@ -122,26 +122,6 @@ function mostrarError(msg) {
   alerta.textContent = msg;
   alerta.classList.remove('d-none');
 }
-
-document.getElementById('form-login').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  alerta.classList.add('d-none');
-  const res = await fetch('/api/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      email: document.getElementById('login-email').value.trim(),
-      password: document.getElementById('login-password').value
-    })
-  });
-  const data = await res.json();
-  if (res.ok && data.success) {
-    localStorage.setItem('electrotech_usuario', JSON.stringify(data.usuario));
-    window.location.href = '/';
-  } else {
-    mostrarError(data.error || 'No se pudo iniciar sesión.');
-  }
-});
 
 document.getElementById('form-registro').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -163,6 +143,26 @@ document.getElementById('form-registro').addEventListener('submit', async (e) =>
     window.location.href = '/';
   } else {
     mostrarError(data.error || 'No se pudo registrar la cuenta.');
+  }
+});
+
+document.getElementById('form-login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  alerta.classList.add('d-none');
+  const res = await fetch('/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: document.getElementById('login-email').value.trim(),
+      password: document.getElementById('login-password').value
+    })
+  });
+  const data = await res.json();
+  if (res.ok && data.success) {
+    localStorage.setItem('electrotech_usuario', JSON.stringify(data.usuario));
+    window.location.href = '/';
+  } else {
+    mostrarError(data.error || 'No se pudo iniciar sesión.');
   }
 });
 </script>
