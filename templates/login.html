@@ -87,7 +87,12 @@ body {
             </div>
             <div class="mb-3">
               <label class="form-label fw-semibold" for="reg-password">Contraseña</label>
-              <input type="password" id="reg-password" class="form-control" minlength="6" required>
+              <div class="input-group">
+                <input type="password" id="reg-password" class="form-control" minlength="6" required>
+                <button class="btn btn-outline-secondary toggle-pass" type="button" data-target="reg-password" aria-label="Mostrar u ocultar contraseña">
+                  <i class="fa-solid fa-eye"></i>
+                </button>
+              </div>
             </div>
             <button type="submit" class="btn btn-volt w-100 py-2">Registrarme y entrar</button>
           </form>
@@ -101,7 +106,12 @@ body {
             </div>
             <div class="mb-3">
               <label class="form-label fw-semibold" for="login-password">Contraseña</label>
-              <input type="password" id="login-password" class="form-control" required>
+              <div class="input-group">
+                <input type="password" id="login-password" class="form-control" required>
+                <button class="btn btn-outline-secondary toggle-pass" type="button" data-target="login-password" aria-label="Mostrar u ocultar contraseña">
+                  <i class="fa-solid fa-eye"></i>
+                </button>
+              </div>
             </div>
             <button type="submit" class="btn btn-volt w-100 py-2">Entrar a la tienda</button>
           </form>
@@ -119,6 +129,17 @@ function mostrarError(msg) {
   alerta.textContent = msg;
   alerta.classList.remove('d-none');
 }
+
+document.querySelectorAll('.toggle-pass').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const input = document.getElementById(btn.dataset.target);
+    const icon = btn.querySelector('i');
+    const esOculta = input.type === 'password';
+    input.type = esOculta ? 'text' : 'password';
+    icon.classList.toggle('fa-eye', !esOculta);
+    icon.classList.toggle('fa-eye-slash', esOculta);
+  });
+});
 
 document.getElementById('form-registro').addEventListener('submit', async (e) => {
   e.preventDefault();
