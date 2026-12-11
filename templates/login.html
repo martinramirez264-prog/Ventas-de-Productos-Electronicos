@@ -55,16 +55,16 @@ body {
 
       <ul class="nav nav-pills nav-fill mb-3" role="tablist">
         <li class="nav-item" role="presentation">
-          <button class="nav-link active fw-bold" data-bs-toggle="pill" data-bs-target="#tab-registro" type="button">Crear cuenta</button>
+          <button id="pill-registro" class="nav-link active fw-bold" data-bs-toggle="pill" data-bs-target="#tab-registro" type="button">Crear cuenta</button>
         </li>
         <li class="nav-item" role="presentation">
-          <button class="nav-link fw-bold" data-bs-toggle="pill" data-bs-target="#tab-login" type="button">Iniciar sesión</button>
+          <button id="pill-login" class="nav-link fw-bold" data-bs-toggle="pill" data-bs-target="#tab-login" type="button">Iniciar sesión</button>
         </li>
       </ul>
 
       <div id="alerta-auth" class="alert alert-danger d-none py-2 small"></div>
       <div id="exito-auth" class="alert alert-success d-none py-2 small fw-semibold">
-        <i class="fa-solid fa-circle-check me-1"></i> Cuenta creada correctamente. Redirigiendo a la tienda...
+        <i class="fa-solid fa-circle-check me-1"></i> Cuenta creada correctamente. Ahora iniciá sesión para entrar.
       </div>
 
       <div class="tab-content">
@@ -97,7 +97,7 @@ body {
                 </button>
               </div>
             </div>
-            <button type="submit" class="btn btn-volt w-100 py-2" id="btn-registrar">Registrarme y entrar</button>
+            <button type="submit" class="btn btn-volt w-100 py-2" id="btn-registrar">Crear cuenta</button>
           </form>
         </div>
 
@@ -116,7 +116,7 @@ body {
                 </button>
               </div>
             </div>
-            <button type="submit" class="btn btn-volt w-100 py-2">Entrar a la tienda</button>
+            <button type="submit" class="btn btn-volt w-100 py-2" id="btn-login">Entrar a la tienda</button>
           </form>
         </div>
       </div>
@@ -159,6 +159,8 @@ document.getElementById('form-registro').addEventListener('submit', async (e) =>
   const btnRegistrar = document.getElementById('btn-registrar');
   btnRegistrar.disabled = true;
 
+  const emailIngresado = document.getElementById('reg-email').value.trim();
+
   try {
     const res = await fetch('/api/registro', {
       method: 'POST',
@@ -166,18 +168,19 @@ document.getElementById('form-registro').addEventListener('submit', async (e) =>
       body: JSON.stringify({
         nombre: document.getElementById('reg-nombre').value.trim(),
         apellido: document.getElementById('reg-apellido').value.trim(),
-        email: document.getElementById('reg-email').value.trim(),
+        email: emailIngresado,
         direccion: document.getElementById('reg-direccion').value.trim(),
         password: document.getElementById('reg-password').value
       })
     });
     const data = await res.json();
     if (res.ok && data.success) {
-      localStorage.setItem('electrotech_usuario', JSON.stringify(data.usuario));
-      mostrarExito('¡Cuenta creada correctamente! Entrando a la tienda...');
-      setTimeout(() => {
-        window.location.href = '/tienda';
-      }, 1100);
+      btnRegistrar.disabled = false;
+      document.getElementById('form-registro').reset();
+      document.getElementById('login-email').value = emailIngresado;
+      bootstrap.Tab.getOrCreateInstance(document.getElementById('pill-login')).show();
+      mostrarExito('¡Cuenta creada correctamente! Ahora iniciá sesión para entrar a la tienda.');
+      document.getElementById('login-password').focus();
     } else {
       btnRegistrar.disabled = false;
       mostrarError(data.error || 'No se pudo registrar la cuenta.');
@@ -192,20 +195,29 @@ document.getElementById('form-login').addEventListener('submit', async (e) => {
   e.preventDefault();
   alerta.classList.add('d-none');
   exito.classList.add('d-none');
-  const res = await fetch('/api/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      email: document.getElementById('login-email').value.trim(),
-      password: document.getElementById('login-password').value
-    })
-  });
-  const data = await res.json();
-  if (res.ok && data.success) {
-    localStorage.setItem('electrotech_usuario', JSON.stringify(data.usuario));
-    window.location.href = '/tienda';
-  } else {
-    mostrarError(data.error || 'No se pudo iniciar sesión.');
+  const btnLogin = document.getElementById('btn-login');
+  btnLogin.disabled = true;
+
+  try {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: document.getElementById('login-email').value.trim(),
+        password: document.getElementById('login-password').value
+      })
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      localStorage.setItem('electrotech_usuario', JSON.stringify(data.usuario));
+      window.location.href = '/tienda';
+    } else {
+      btnLogin.disabled = false;
+      mostrarError(data.error || 'No se pudo iniciar sesión.');
+    }
+  } catch (err) {
+    btnLogin.disabled = false;
+    mostrarError('Error de conexión con el servidor.');
   }
 });
 </script>
